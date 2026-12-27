@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 
-const appVersion = '0.4.1';
+const appVersion = '0.4.2';
 const githubRepo = 'zkx0529/KevinChat';
 
 // Single instance: hold a loopback port as a mutex; a second launch
@@ -286,30 +286,28 @@ class _RootPageState extends State<RootPage> {
   // when a newer release exists.
   Future<void> _checkUpdate() async {
     try {
+      // Use github.com redirect instead of api.github.com: the API's
+      // unauthenticated rate limit is shared per exit IP and easily hit.
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+      await _applySystemProxy(client);
       final req = await client.getUrl(
-          Uri.parse('https://api.github.com/repos/$githubRepo/releases/latest'));
+          Uri.parse('https://github.com/$githubRepo/releases/latest'));
+      req.followRedirects = false;
       req.headers.set('User-Agent', 'KevinChat/$appVersion');
-      req.headers.set('Accept', 'application/vnd.github+json');
       final res = await req.close();
-      if (res.statusCode != 200) return;
-      final body = await res.transform(utf8.decoder).join();
-      final j = jsonDecode(body) as Map<String, dynamic>;
-      final tag = (j['tag_name'] as String? ?? '').replaceFirst('v', '');
-      if (!_isNewer(tag, appVersion)) return;
-      final assets = (j['assets'] as List? ?? []).cast<Map<String, dynamic>>();
-      final setup = assets.where(
-          (a) => '${a['name']}'.contains('Setup') && '${a['name']}'.endsWith('.exe'));
-      if (setup.isEmpty || !mounted) return;
-      final url = setup.first['browser_download_url'] as String;
-      final notes = (j['body'] as String? ?? '').trim();
-      if (!mounted) return;
+      await res.drain<void>();
+      final location = res.headers.value('location') ?? '';
+      final m = RegExp(r'/releases/tag/v([0-9.]+)').firstMatch(location);
+      if (m == null) return;
+      final tag = m.group(1)!;
+      if (!_isNewer(tag, appVersion) || !mounted) return;
+      final url =
+          'https://github.com/$githubRepo/releases/download/v$tag/KevinChat-Setup-$tag.exe';
       final go = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text('发现新版本 v$tag'),
-          content: SingleChildScrollView(
-              child: Text(notes.isEmpty ? '有新版本可用，是否下载更新？' : notes)),
+          content: Text('当前版本 v$appVersion，是否下载更新到 v$tag？'),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -321,6 +319,27 @@ class _RootPageState extends State<RootPage> {
         ),
       );
       if (go == true) await _downloadAndInstall(url, tag);
+    } catch (_) {}
+  }
+
+  // Respect the Windows system proxy (e.g. Clash) for GitHub access.
+  Future<void> _applySystemProxy(HttpClient client) async {
+    try {
+      final r = await Process.run('reg', [
+        'query',
+        r'HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings',
+        '/v', 'ProxyServer',
+      ]);
+      final m = RegExp(r'REG_SZ\s+(\S+)').firstMatch('${r.stdout}');
+      final e = await Process.run('reg', [
+        'query',
+        r'HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings',
+        '/v', 'ProxyEnable',
+      ]);
+      if (m != null && '${e.stdout}'.contains('0x1')) {
+        final server = m.group(1)!;
+        client.findProxy = (uri) => 'PROXY $server';
+      }
     } catch (_) {}
   }
 
@@ -358,6 +377,7 @@ class _RootPageState extends State<RootPage> {
     );
     try {
       final client = HttpClient();
+      await _applySystemProxy(client);
       final req = await client.getUrl(Uri.parse(url));
       req.headers.set('User-Agent', 'KevinChat/$appVersion');
       final res = await req.close();

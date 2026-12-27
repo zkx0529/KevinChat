@@ -1,4 +1,4 @@
-// KevinChat local queue service (v0.4.1)
+// KevinChat local queue service (v0.4.2)
 // Runs on the user's PC, exposed through a NAT-traversal tunnel
 // (e.g. SakuraFrp TCP tunnel). The desktop client logs in with
 // server address + username + password. The agent side polls
@@ -257,7 +257,7 @@ const handler = async (req, res) => {
       return sendJson(res, 404, { error: 'web client not installed' });
     }
     if (req.method === 'GET' && url.pathname === '/health') {
-      return sendJson(res, 200, { ok: true, app: 'kevinchat', version: '0.4.1' });
+      return sendJson(res, 200, { ok: true, app: 'kevinchat', version: '0.4.2' });
     }
     if (req.method === 'GET' && url.pathname === '/api/status') {
       return sendJson(res, 200, { setupRequired: !config.user, lastBridgeSeen: store.lastBridgeSeen });
