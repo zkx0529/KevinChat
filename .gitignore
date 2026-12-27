@@ -1,0 +1,15 @@
+# secrets and runtime data ??never commit
+server/config.json
+server/data/
+server/deepseek.json
+server/cert.pem
+server/key.pem
+*.pem
+*.key
+# build outputs
+client/build/
+client/.dart_tool/
+app/
+releases/
+*.exe
+*.zip

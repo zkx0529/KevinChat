@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KevinChat</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='white'/%3E%3Cpath d='M18 72 Q22 30 38 34 Q50 38 50 62 Q58 30 72 38 Q84 46 84 72' stroke='%231d6fe0' stroke-width='11' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='78' cy='20' r='9' fill='%23f59e0b'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; background: #f4f6fb; color: #1a1d26;
+         height: 100dvh; display: flex; flex-direction: column; }
+  header { background: #fff; border-bottom: 1px solid #e3e7f0; padding: 10px 16px;
+           display: flex; align-items: center; gap: 12px; }
+  #providerBtn { font-size: 17px; font-weight: 600; background: none; border: none; cursor: pointer;
+                 display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-radius: 8px; }
+  #providerBtn:hover { background: #eef2fb; }
+  #status { font-size: 12px; color: #667; display: flex; align-items: center; gap: 6px; }
+  #dot { width: 8px; height: 8px; border-radius: 50%; background: #c33; }
+  #dot.on { background: #2a4; }
+  header .spacer { flex: 1; }
+  .iconBtn { background: none; border: none; cursor: pointer; font-size: 18px; padding: 6px; border-radius: 8px; }
+  .iconBtn:hover { background: #eef2fb; }
+  #menu { position: absolute; top: 52px; left: 12px; background: #fff; border: 1px solid #dde3ef;
+          border-radius: 12px; box-shadow: 0 10px 32px rgba(20,30,60,.16); padding: 6px; min-width: 240px;
+          display: none; z-index: 10; }
+  #menu.open { display: block; }
+  #menu .head { font-size: 12px; color: #889; padding: 8px 10px 2px; }
+  #menu .item { padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; gap: 8px; font-size: 14px; }
+  #menu .item:hover { background: #eef2fb; }
+  #menu .check { width: 16px; color: #1d6fe0; }
+  #menu hr { border: none; border-top: 1px solid #e7ebf3; margin: 6px 4px; }
+  #dsBar { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 16px 0; max-width: 860px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+  #dsBar.hidden { display: none; }
+  #dsBar select, #dsBar button { font-size: 12px; padding: 4px 8px; border-radius: 999px; border: 1px solid #dde3ef; background: #fff; cursor: pointer; }
+  #webBtn.on { background: #dceaff; border-color: #1d6fe0; }
+  .typing { display: inline-flex; gap: 5px; padding: 14px 16px; }
+  .typing span { width: 8px; height: 8px; border-radius: 50%; background: #889; animation: bounce 1.2s infinite; }
+  .typing span:nth-child(2) { animation-delay: .18s; }
+  .typing span:nth-child(3) { animation-delay: .36s; }
+  @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-5px); } }
+  #messages { flex: 1; overflow-y: auto; padding: 16px; max-width: 880px; width: 100%; margin: 0 auto; }
+  .row { display: flex; flex-direction: column; margin-bottom: 12px; }
+  .row.user { align-items: flex-end; }
+  .bubble { max-width: 72%; padding: 10px 14px; border-radius: 16px; font-size: 15px; line-height: 1.5;
+            white-space: pre-wrap; word-break: break-word; }
+  .row.user .bubble { background: #d7e5fd; }
+  .row.assistant .bubble { background: #e9ecf3; }
+  .bubble img { max-width: 320px; width: 100%; border-radius: 10px; display: block; }
+  .meta { font-size: 11px; color: #99a; margin-top: 3px; }
+  .fileLink { color: #1d6fe0; cursor: pointer; font-size: 13px; }
+  #composer { border-top: 1px solid #e3e7f0; background: #fff; padding: 10px 16px 14px; }
+  #composerInner { max-width: 880px; margin: 0 auto; display: flex; gap: 6px; align-items: flex-end; }
+  #input { flex: 1; border: 1px solid #ccd4e4; border-radius: 20px; padding: 11px 16px; font-size: 15px;
+           font-family: inherit; resize: none; max-height: 140px; outline: none; }
+  #input:focus { border-color: #1d6fe0; }
+  #sendBtn { background: #1d6fe0; color: #fff; border: none; border-radius: 20px; padding: 11px 22px;
+             font-size: 15px; cursor: pointer; }
+  #sendBtn:disabled { opacity: .5; }
+  #webBtn.on { color: #1d6fe0; background: #e3edfd; }
+  #login { position: fixed; inset: 0; background: #f4f6fb; display: flex; align-items: center;
+           justify-content: center; z-index: 20; }
+  #loginCard { background: #fff; border-radius: 16px; padding: 32px; width: min(92vw, 380px);
+               box-shadow: 0 12px 40px rgba(20,30,60,.12); }
+  #loginCard h1 { font-size: 26px; margin-bottom: 6px; }
+  #loginCard p { color: #667; font-size: 14px; margin-bottom: 18px; }
+  #loginCard input { width: 100%; border: 1px solid #ccd4e4; border-radius: 10px; padding: 11px 14px;
+                     font-size: 15px; margin-bottom: 12px; outline: none; }
+  #loginCard button { width: 100%; background: #1d6fe0; color: #fff; border: none; border-radius: 10px;
+                      padding: 12px; font-size: 15px; cursor: pointer; }
+  #loginErr { color: #c33; font-size: 13px; min-height: 18px; margin-top: 10px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="login" class="hidden">
+  <div id="loginCard">
+    <h1>KevinChat</h1>
+    <p id="loginHint">登录后和 Kevin 对话</p>
+    <input id="username" placeholder="账号" autocomplete="username">
+    <input id="password" type="password" placeholder="密码" autocomplete="current-password">
+    <button id="loginBtn">登录</button>
+    <div id="loginErr"></div>
+  </div>
+</div>
+
+<header>
+  <div>
+    <button id="providerBtn"><span id="providerName">Kevin</span><span>▾</span></button>
+    <div id="status"><span id="dot"></span><span id="statusText">连接中…</span></div>
+  </div>
+  <div class="spacer"></div>
+  <button class="iconBtn" id="logoutBtn" title="退出登录">⏻</button>
+</header>
+<div id="menu"></div>
+
+<div id="messages"></div>
+
+<div id="dsBar" class="hidden">
+  <select id="modelSel">
+    <option value="deepseek-flash">Flash（快速）</option>
+    <option value="deepseek-v4-pro">Pro（旗舰）</option>
+  </select>
+  <select id="effortSel">
+    <option value="low">思考：低</option>
+    <option value="high">思考：高</option>
+    <option value="max">思考：最高</option>
+  </select>
+  <select id="ctxSel">
+    <option value="16000">上下文 16K</option>
+    <option value="64000">上下文 64K</option>
+    <option value="256000">上下文 256K</option>
+    <option value="1000000">上下文 1M</option>
+  </select>
+  <button class="iconBtn" id="webBtn" title="联网思考：关">🌐 联网思考</button>
+</div>
+<div id="composer">
+  <div id="composerInner">
+    <button class="iconBtn" id="attachBtn" title="发送图片或文件">📎</button>
+    <input type="file" id="fileInput" class="hidden">
+    <textarea id="input" rows="1" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>
+    <button id="sendBtn">发送</button>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const store = {
+  get token() { return localStorage.getItem('kc_token') || ''; },
+  set token(v) { v ? localStorage.setItem('kc_token', v) : localStorage.removeItem('kc_token'); },
+  get opts() {
+    try { return JSON.parse(localStorage.getItem('kc_opts')) || {}; } catch { return {}; }
+  },
+  set opts(v) { localStorage.setItem('kc_opts', JSON.stringify(v)); },
+};
+let opts = Object.assign(
+  { provider: 'kevin', model: 'deepseek-flash', effort: 'high', contextTokens: 16000, webSearch: false },
+  store.opts);
+let lastId = 0, online = false, lastBridgeSeen = null, setupRequired = false;
+
+async function api(method, path, body) {
+  const r = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json',
+               ...(store.token ? { Authorization: 'Bearer ' + store.token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || ('HTTP ' + r.status)), { code: r.status });
+  return data;
+}
+
+function saveOpts() { store.opts = opts; renderHeader(); }
+function renderHeader() {
+  $('providerName').textContent = opts.provider === 'deepseek' ? 'DeepSeek' : 'Kevin';
+  $('dsBar').classList.toggle('hidden', opts.provider !== 'deepseek');
+  $('modelSel').value = opts.model;
+  $('effortSel').value = opts.effort;
+  $('ctxSel').value = String(opts.contextTokens);
+  $('webBtn').classList.toggle('on', !!opts.webSearch);
+  $('webBtn').title = opts.webSearch ? '联网思考：开（DeepSeek 联网搜索+阅读链接）' : '联网思考：关';
+  $('dot').classList.toggle('on', online);
+  let t;
+  if (!online) t = '与服务器断开';
+  else if (opts.provider === 'deepseek') t = 'DeepSeek · ' + opts.model + (opts.webSearch ? ' · 联网' : '');
+  else if (!lastBridgeSeen) t = '已连接，等待 Kevin 上线';
+  else {
+    const s = (Date.now() - lastBridgeSeen) / 1000;
+    t = s < 30 ? 'Kevin 在线' : s < 3600 ? `Kevin ${Math.floor(s / 60)} 分钟前在线`
+        : `Kevin ${Math.floor(s / 3600)} 小时前在线`;
+  }
+  $('statusText').textContent = t;
+}
+
+// ---- menu ----
+function menuItem(label, checked, fn) {
+  const d = document.createElement('div');
+  d.className = 'item';
+  d.innerHTML = `<span class="check">${checked ? '✓' : ''}</span><span></span>`;
+  d.lastChild.textContent = label;
+  d.onclick = () => { fn(); saveOpts(); buildMenu(); };
+  return d;
+}
+function buildMenu() {
+  const m = $('menu'); m.innerHTML = '';
+  const head = (t) => { const d = document.createElement('div'); d.className = 'head'; d.textContent = t; m.appendChild(d); };
+  const hr = () => m.appendChild(document.createElement('hr'));
+  m.appendChild(menuItem('Kevin', opts.provider === 'kevin', () => opts.provider = 'kevin'));
+  m.appendChild(menuItem('DeepSeek', opts.provider === 'deepseek', () => opts.provider = 'deepseek'));
+
+}
+$('providerBtn').onclick = (e) => { e.stopPropagation(); buildMenu(); $('menu').classList.toggle('open'); };
+document.addEventListener('click', (e) => { if (!$('menu').contains(e.target)) $('menu').classList.remove('open'); });
+$('webBtn').onclick = () => { opts.webSearch = !opts.webSearch; saveOpts(); };
+$('modelSel').onchange = (e) => { opts.model = e.target.value; saveOpts(); };
+$('effortSel').onchange = (e) => { opts.effort = e.target.value; saveOpts(); };
+$('ctxSel').onchange = (e) => { opts.contextTokens = Number(e.target.value); saveOpts(); };
+
+// ---- messages ----
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+let lastMsg = null;
+function updateTyping() {
+  const old = document.getElementById('typingRow');
+  const waiting = lastMsg && lastMsg.role === 'user' && lastMsg.answered !== true;
+  if (waiting && !old) {
+    const row = document.createElement('div');
+    row.id = 'typingRow'; row.className = 'row assistant';
+    row.innerHTML = '<div class="bubble typing"><span></span><span></span><span></span></div>';
+    $('messages').appendChild(row);
+    $('messages').scrollTop = $('messages').scrollHeight;
+  } else if (!waiting && old) old.remove();
+}
+function addMessage(m) {
+  lastMsg = m;
+  const box = $('messages');
+  const row = document.createElement('div');
+  row.className = 'row ' + (m.role === 'user' ? 'user' : 'assistant');
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  if (m.kind === 'image' && m.file) {
+    bubble.innerHTML = `<img alt="">`;
+    fetch('/api/files/' + m.file.id, { headers: { Authorization: 'Bearer ' + store.token } })
+      .then(r => r.blob()).then(b => bubble.querySelector('img').src = URL.createObjectURL(b));
+    const link = document.createElement('div');
+    link.className = 'fileLink';
+    link.textContent = m.file.name;
+    link.onclick = () => downloadFile(m);
+    bubble.appendChild(link);
+  } else if (m.kind === 'file' && m.file) {
+    bubble.innerHTML = `📄 <span class="fileLink"></span>`;
+    const link = bubble.querySelector('.fileLink');
+    link.textContent = m.file.name + ' · 点击下载';
+    link.onclick = () => downloadFile(m);
+  } else {
+    bubble.textContent = m.text;
+  }
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  const time = new Date(m.ts);
+  const hhmm = String(time.getHours()).padStart(2, '0') + ':' + String(time.getMinutes()).padStart(2, '0');
+  meta.textContent = m.role === 'user' ? hhmm
+    : (m.role === 'deepseek' ? 'DeepSeek' : 'Kevin') + ' · ' + hhmm;
+  row.append(bubble, meta);
+  const t = document.getElementById('typingRow');
+  if (t) t.remove();
+  box.appendChild(row);
+  box.scrollTop = box.scrollHeight;
+  updateTyping();
+}
+async function downloadFile(m) {
+  const r = await fetch('/api/files/' + m.file.id, { headers: { Authorization: 'Bearer ' + store.token } });
+  const b = await r.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = m.file.name; a.click();
+}
+async function poll() {
+  try {
+    const data = await api('GET', '/api/messages?after=' + lastId);
+    online = true;
+    lastBridgeSeen = data.lastBridgeSeen ? Date.parse(data.lastBridgeSeen) : null;
+    for (const m of data.messages) { if (m.id > lastId) { addMessage(m); lastId = m.id; } }
+  } catch (e) {
+    if (e.code === 401) { store.token = ''; showLogin(); }
+    online = false;
+  }
+  renderHeader();
+}
+async function send() {
+  const text = $('input').value.trim();
+  if (!text) return;
+  $('sendBtn').disabled = true;
+  try {
+    await api('POST', '/api/messages', { text, ...opts });
+    $('input').value = '';
+    await poll();
+  } catch { alert('发送失败：连不上服务器'); }
+  $('sendBtn').disabled = false;
+  $('input').focus();
+}
+$('sendBtn').onclick = send;
+$('input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+$('input').addEventListener('paste', async (e) => {
+  const item = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith('image/'));
+  if (!item) return;
+  e.preventDefault();
+  const file = item.getAsFile();
+  if (file) await uploadFile(new File([file], '截图.png', { type: file.type || 'image/png' }));
+});
+$('attachBtn').onclick = () => $('fileInput').click();
+async function uploadFile(f) {
+  if (f.size > 50 * 1024 * 1024) { alert('文件超过 50MB，发不了'); return; }
+  const r = await fetch('/api/upload', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + store.token,
+               'X-Filename': encodeURIComponent(f.name),
+               'Content-Type': f.type || 'application/octet-stream' },
+    body: f,
+  });
+  if (!r.ok) alert('发送失败：连不上服务器');
+  poll();
+}
+$('fileInput').onchange = async () => {
+  const f = $('fileInput').files[0];
+  $('fileInput').value = '';
+  if (f) await uploadFile(f);
+};
+
+// ---- login ----
+function showLogin() {
+  $('login').classList.remove('hidden');
+  $('loginHint').textContent = setupRequired ? '首次使用：创建你的账号（仅本机可创建）' : '登录后和 Kevin 对话';
+  $('loginBtn').textContent = setupRequired ? '创建账号' : '登录';
+}
+$('loginBtn').onclick = async () => {
+  const username = $('username').value.trim(), password = $('password').value;
+  try {
+    if (setupRequired) await api('POST', '/api/setup', { username, password });
+    const data = await api('POST', '/api/login', { username, password });
+    store.token = data.token;
+    $('login').classList.add('hidden');
+    lastId = 0; $('messages').innerHTML = '';
+    poll();
+  } catch (e) { $('loginErr').textContent = e.message; }
+};
+$('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('logoutBtn').onclick = () => { store.token = ''; showLogin(); };
+
+(async () => {
+  renderHeader();
+  try {
+    const s = await api('GET', '/api/status');
+    setupRequired = !!s.setupRequired;
+  } catch {}
+  if (store.token) poll(); else showLogin();
+  setInterval(poll, 2000);
+})();
+</script>
+</body>
+</html>
