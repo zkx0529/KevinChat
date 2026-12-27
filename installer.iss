@@ -1,6 +1,6 @@
 ; KevinChat installer (Inno Setup)
 #define MyAppName "KevinChat"
-#define MyAppVersion "0.4.0"
+#define MyAppVersion "0.4.1"
 #define MyAppExeName "kevin_chat.exe"
 
 [Setup]
@@ -34,3 +34,4 @@ Name: "{autodesktop}\KevinChat"; Filename: "{app}\{#MyAppExeName}"; Tasks: deskt
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch KevinChat"; Flags: nowait postinstall skipifsilent
+

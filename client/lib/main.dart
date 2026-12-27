@@ -6,14 +6,29 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 
-const appVersion = '0.4.0';
+const appVersion = '0.4.1';
 const githubRepo = 'zkx0529/KevinChat';
 
 // Single instance: hold a loopback port as a mutex; a second launch
 // finds it taken and exits instead of opening another window.
 ServerSocket? _instanceLock;
 
+// Image.network uses the global HttpClient, which rejects the server's
+// self-signed certificate. Accept it only for loopback / tunnel hosts.
+class _ServerCertOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    final client = super.createHttpClient(context);
+    client.badCertificateCallback = (cert, host, port) =>
+        host == '127.0.0.1' ||
+        host == 'localhost' ||
+        host.startsWith('frp-') && host.endsWith('.com');
+    return client;
+  }
+}
+
 Future<void> main() async {
+  HttpOverrides.global = _ServerCertOverrides();
   try {
     _instanceLock =
         await ServerSocket.bind(InternetAddress.loopbackIPv4, 18788);
@@ -854,6 +869,7 @@ class _ChatPageState extends State<ChatPage> {
               '${widget.settings.server}/api/files/${m.fileId}',
               headers: {'Authorization': 'Bearer ${widget.settings.token}'},
               width: 320,
+              cacheWidth: 960,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stack) =>
                   const Padding(padding: EdgeInsets.all(12), child: Text('图片加载失败，点下方文件名下载')),
